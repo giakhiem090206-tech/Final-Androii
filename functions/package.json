@@ -1,0 +1,26 @@
+{
+  "name": "final-app-functions",
+  "private": true,
+  "description": "Cloud Functions for Final Expense Manager (exchange rates, monthly report, backups, AI tips, receipt LLM)",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "serve": "npm run build && firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "@sendgrid/mail": "^8.1.0",
+    "firebase-admin": "^12.1.0",
+    "firebase-functions": "^4.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "typescript": "^5.4.0"
+  }
+}
