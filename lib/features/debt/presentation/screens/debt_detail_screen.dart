@@ -6,6 +6,20 @@ import '../widgets/record_repayment_bottom_sheet.dart';
 import '../../../../core/widgets/amount_text.dart';
 import '../../../../core/utils/currency_formatter.dart';
 
+String _statusLabel(String status) => switch (status) {
+      'active' => 'Active',
+      'overdue' => 'Overdue',
+      'paidOff' => 'Paid off',
+      _ => status,
+    };
+
+String _interestLabel(String type) => switch (type) {
+      'none' => 'No interest',
+      'flat' => 'Flat',
+      'reducingBalance' => 'Reducing balance',
+      _ => type,
+    };
+
 class DebtDetailScreen extends ConsumerWidget {
   final DebtEntity debt;
 
@@ -58,7 +72,7 @@ class DebtDetailScreen extends ConsumerWidget {
                     children: [
                       Text(debt.counterparty, style: Theme.of(context).textTheme.titleMedium),
                       Chip(
-                        label: Text(debt.status.name.toUpperCase()),
+                        label: Text(_statusLabel(debt.status.name)),
                         backgroundColor: debt.status.name == 'active'
                             ? Colors.blue.shade100
                             : (debt.status.name == 'overdue' ? Colors.red.shade100 : Colors.green.shade100),
@@ -87,7 +101,7 @@ class DebtDetailScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _infoColumn('Interest Rate', '${debt.interestRate}% (${debt.interestType.name})'),
+                      _infoColumn('Interest Rate', '${debt.interestRate}% · ${_interestLabel(debt.interestType.name)}'),
                       _infoColumn('Term', '${debt.termMonths} mos'),
                       _infoColumn('Due Date', debt.dueDate.toLocal().toString().split(' ')[0]),
                     ],

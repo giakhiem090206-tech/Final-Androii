@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/analytics_providers.dart';
+import '../../../../core/utils/category_visuals.dart';
 import '../../../../core/utils/currency_formatter.dart';
 
 class AnalyticsSummaryCards extends ConsumerWidget {
@@ -130,7 +131,8 @@ class AnalyticsSummaryCards extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   ...summary.topCategories.take(3).map((cat) {
-                    final color = _parseColor(cat.color);
+                    final color = CategoryVisuals.colorFor(cat.color, categoryId: cat.categoryId);
+                    final icon = CategoryVisuals.iconFor(cat.icon, categoryId: cat.categoryId);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12.0),
                       child: Column(
@@ -142,9 +144,9 @@ class AnalyticsSummaryCards extends ConsumerWidget {
                               Row(
                                 children: [
                                   CircleAvatar(
-                                    radius: 12,
-                                    backgroundColor: color.withOpacity(0.2),
-                                    child: Icon(_getCategoryIcon(cat.icon), size: 14, color: color),
+                                    radius: 13,
+                                    backgroundColor: color.withValues(alpha: 0.16),
+                                    child: Icon(icon, size: 15, color: color),
                                   ),
                                   const SizedBox(width: 8),
                                   Text(cat.categoryName, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -241,39 +243,4 @@ class AnalyticsSummaryCards extends ConsumerWidget {
     );
   }
 
-  Color _parseColor(String colorHex) {
-    try {
-      final hex = colorHex.replaceAll('#', '');
-      return Color(int.parse('FF$hex', radix: 16));
-    } catch (_) {
-      return Colors.blue;
-    }
-  }
-
-  IconData _getCategoryIcon(String iconName) {
-    switch (iconName) {
-      case 'fastfood':
-      case 'food':
-        return Icons.fastfood;
-      case 'shopping_cart':
-      case 'shopping':
-        return Icons.shopping_cart;
-      case 'home':
-        return Icons.home;
-      case 'directions_car':
-      case 'transport':
-        return Icons.directions_car;
-      case 'movie':
-      case 'entertainment':
-        return Icons.movie;
-      case 'medical_services':
-      case 'health':
-        return Icons.medical_services;
-      case 'work':
-      case 'salary':
-        return Icons.work;
-      default:
-        return Icons.category;
-    }
-  }
 }

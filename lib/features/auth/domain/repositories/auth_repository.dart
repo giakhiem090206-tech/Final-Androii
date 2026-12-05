@@ -15,6 +15,10 @@ abstract class AuthRepository {
   Future<bool> verifyPin(String pin);
   Future<void> setPin(String pin);
   Future<bool> hasPin();
+  /// Number of digits of the stored PIN (4 or 6), so the lock screen knows when input is complete.
+  Future<int> getPinLength();
+  /// Removes the PIN and lockout state (used by "Forgot PIN", which also signs the user out).
+  Future<void> clearPin();
   Future<bool> authenticateWithBiometrics();
   Future<bool> isBiometricsEnabled();
   Future<void> setBiometricsEnabled(bool enabled);

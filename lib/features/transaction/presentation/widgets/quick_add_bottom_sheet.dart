@@ -7,6 +7,7 @@ import '../../domain/entities/category_entity.dart';
 import '../providers/transaction_providers.dart';
 import '../../../../features/auth/presentation/providers/auth_providers.dart';
 import 'smart_category_chip.dart';
+import '../../../../core/utils/category_visuals.dart';
 import '../../../../core/utils/currency_formatter.dart';
 
 class QuickAddBottomSheet extends ConsumerStatefulWidget {
@@ -22,9 +23,11 @@ class _QuickAddBottomSheetState extends ConsumerState<QuickAddBottomSheet> {
   CategoryEntity? _selectedCategory;
   final TextEditingController _noteController = TextEditingController();
   DateTime _selectedDate = DateTime.now();
+  String? _amountError;
 
   void _onKeyPress(String val) {
     setState(() {
+      _amountError = null;
       if (val == 'C') {
         _amountStr = '0';
       } else if (val == '⌫') {
@@ -46,9 +49,8 @@ class _QuickAddBottomSheetState extends ConsumerState<QuickAddBottomSheet> {
   Future<void> _saveTransaction() async {
     final amount = double.tryParse(_amountStr) ?? 0.0;
     if (amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid amount')),
-      );
+      // Shown inside the sheet: a SnackBar would be drawn underneath the modal sheet.
+      setState(() => _amountError = 'Amount must be greater than 0');
       return;
     }
 
@@ -62,10 +64,7 @@ class _QuickAddBottomSheetState extends ConsumerState<QuickAddBottomSheet> {
 
     // Pick a category matching the selected type (Expense/Income); fall back to a generic id
     // instead of silently doing nothing when categories could not be loaded.
-    final categories = ref.read(categoriesStreamProvider).valueOrNull ?? const <CategoryEntity>[];
-    final selected = _selectedCategory?.type == _type ? _selectedCategory : null;
-    final matching = categories.where((c) => c.type == _type && !c.isArchived);
-    final category = selected ?? (matching.isNotEmpty ? matching.first : null);
+    final category = _effectiveCategory(ref.read(categoriesStreamProvider).valueOrNull ?? const <CategoryEntity>[]);
     final categoryId = category?.id ?? (_type == TransactionType.income ? 'other_income' : 'other');
     final note = _noteController.text.trim();
 
@@ -95,6 +94,23 @@ class _QuickAddBottomSheetState extends ConsumerState<QuickAddBottomSheet> {
         const SnackBar(content: Text('Transaction saved successfully')),
       );
     }
+  }
+
+  /// The category that will actually be saved: the user's explicit pick, otherwise the smart
+  /// suggestion shown in the chip, otherwise the first category of the selected type.
+  /// Used both for highlighting the grid and for saving, so what you see is what is stored.
+  CategoryEntity? _effectiveCategory(List<CategoryEntity> all) {
+    final ofType = all.where((c) => c.type == _type && !c.isArchived).toList();
+    if (ofType.isEmpty) return null;
+    if (_selectedCategory != null && ofType.any((c) => c.id == _selectedCategory!.id)) {
+      return _selectedCategory;
+    }
+    final suggestedId = ref.read(suggestCategoryUseCaseProvider).execute(
+          query: _noteController.text,
+          recentTransactions: ref.read(transactionsStreamProvider).valueOrNull ?? const [],
+          categories: ofType,
+        );
+    return ofType.where((c) => c.id == suggestedId).firstOrNull ?? ofType.first;
   }
 
   Future<void> _repeatLast() async {
@@ -162,6 +178,7 @@ class _QuickAddBottomSheetState extends ConsumerState<QuickAddBottomSheet> {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.5),
               borderRadius: BorderRadius.circular(12),
+              border: _amountError != null ? Border.all(color: Theme.of(context).colorScheme.error, width: 1.5) : null,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -178,6 +195,14 @@ class _QuickAddBottomSheetState extends ConsumerState<QuickAddBottomSheet> {
               ],
             ),
           ),
+          if (_amountError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, left: 4),
+              child: Text(
+                _amountError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13),
+              ),
+            ),
           const SizedBox(height: 12),
 
           // Note & Smart Category Chip
@@ -230,28 +255,49 @@ class _QuickAddBottomSheetState extends ConsumerState<QuickAddBottomSheet> {
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final cat = filtered[index];
-                    final isSelected = (_selectedCategory?.id ?? filtered.first.id) == cat.id;
+                    final isSelected = _effectiveCategory(categories)?.id == cat.id;
+                    final catColor = CategoryVisuals.colorFor(cat.color, categoryId: cat.id);
+                    final catIcon = CategoryVisuals.iconFor(cat.icon, categoryId: cat.id);
                     return InkWell(
+                      borderRadius: BorderRadius.circular(14),
                       onTap: () {
                         setState(() {
                           _selectedCategory = cat;
                         });
                       },
                       child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                         decoration: BoxDecoration(
-                          color: isSelected ? Theme.of(context).colorScheme.primary.withOpacity(0.2) : Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(12),
+                          color: isSelected
+                              ? catColor.withValues(alpha: 0.16)
+                              : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                            color: isSelected ? catColor : Colors.transparent,
                             width: 2,
                           ),
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.category, size: 28),
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: catColor.withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(catIcon, size: 22, color: catColor),
+                            ),
                             const SizedBox(height: 4),
-                            Text(cat.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                            Text(
+                              cat.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              ),
+                            ),
                           ],
                         ),
                       ),

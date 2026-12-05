@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/budget_providers.dart';
+import '../../../../core/utils/category_visuals.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/empty_state.dart';
@@ -116,13 +117,16 @@ class BudgetOverviewScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                color: Colors.blue.shade50,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.45),
                 child: ListTile(
-                  leading: const Icon(Icons.auto_awesome, color: Colors.blue),
+                  leading: CircleAvatar(
+                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                    child: Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.primary),
+                  ),
                   title: const Text('50/30/20 Financial Planning Rule', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                   subtitle: const Text('Automatically generate Needs, Wants, and Savings budgets'),
-                  trailing: const Icon(Icons.chevron_right, color: Colors.blue),
+                  trailing: Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.primary),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const FiftyThirtyTwentyScreen()),
@@ -137,22 +141,27 @@ class BudgetOverviewScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               ...summaries.map((summary) {
-                final categoryName = summary.budget.categoryId == null || summary.budget.categoryId!.isEmpty
+                final isTotal = summary.budget.categoryId == null || summary.budget.categoryId!.isEmpty;
+                final matchedCat = isTotal
+                    ? null
+                    : categoriesAsync.valueOrNull
+                        ?.where((c) => c.id == summary.budget.categoryId)
+                        .firstOrNull;
+                final categoryName = isTotal
                     ? 'Total Budget (All Categories)'
-                    : categoriesAsync.when(
-                        data: (cats) {
-                          final match = cats.where((c) => c.id == summary.budget.categoryId);
-                          return match.isNotEmpty ? match.first.name : summary.budget.categoryId!;
-                        },
-                        loading: () => summary.budget.categoryId!,
-                        error: (_, __) => summary.budget.categoryId!,
-                      );
+                    : (matchedCat?.name ?? summary.budget.categoryId!);
+                final catIcon = isTotal
+                    ? Icons.account_balance_wallet_rounded
+                    : CategoryVisuals.iconFor(matchedCat?.icon, categoryId: summary.budget.categoryId);
+                final catColor = isTotal
+                    ? Theme.of(context).colorScheme.primary
+                    : CategoryVisuals.colorFor(matchedCat?.color, categoryId: summary.budget.categoryId);
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -168,11 +177,34 @@ class BudgetOverviewScreen extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(categoryName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: catColor.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(catIcon, color: catColor, size: 20),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        categoryName,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: summary.statusColor.toColor().withOpacity(0.15),
+                                  color: summary.statusColor.toColor().withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(

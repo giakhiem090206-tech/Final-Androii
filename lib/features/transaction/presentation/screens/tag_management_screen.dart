@@ -64,15 +64,37 @@ class _TagManagementScreenState extends ConsumerState<TagManagementScreen> {
       ),
       body: tagsAsync.when(
         data: (tags) {
-          if (tags.isEmpty) return const Center(child: Text('No tags'));
+          if (tags.isEmpty) {
+            return const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.label_off_outlined, size: 56, color: Colors.grey),
+                  SizedBox(height: 12),
+                  Text('No tags yet'),
+                ],
+              ),
+            );
+          }
           return ListView.builder(
             itemCount: tags.length,
             itemBuilder: (context, index) {
               final tag = tags[index];
               final isSelected = filter.tagIdFilters.contains(tag.id);
+              final color = Colors.primaries[tag.name.hashCode.abs() % Colors.primaries.length];
 
               return CheckboxListTile(
-                title: Text(tag.name),
+                title: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: color.withValues(alpha: 0.14),
+                      child: Icon(Icons.label_rounded, size: 16, color: color),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(tag.name)),
+                  ],
+                ),
                 value: isSelected,
                 onChanged: (val) {
                   final currentFilters = List<String>.from(filter.tagIdFilters);

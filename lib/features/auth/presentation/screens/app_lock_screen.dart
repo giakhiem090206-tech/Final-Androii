@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_providers.dart';
@@ -15,13 +17,51 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   String _enteredPin = '';
   bool _isLoading = false;
   String? _errorMessage;
+  Timer? _countdown;
+  int _secondsLeft = 0;
+  bool _confirmingForgotPin = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkBiometricsOnStart();
+      final state = ref.read(appLockProvider);
+      if (state.isLockedOut) _startCountdown(state.remainingLockoutTime);
     });
+  }
+
+  @override
+  void dispose() {
+    _countdown?.cancel();
+    super.dispose();
+  }
+
+  /// Live countdown while the keypad is blocked after 5 wrong PINs.
+  void _startCountdown(Duration? remaining) {
+    _countdown?.cancel();
+    setState(() => _secondsLeft = (remaining?.inSeconds ?? 30).clamp(1, 30));
+    _countdown = Timer.periodic(const Duration(seconds: 1), (t) async {
+      if (!mounted) return t.cancel();
+      if (_secondsLeft <= 1) {
+        t.cancel();
+        await ref.read(appLockProvider.notifier).refreshLockout();
+        if (mounted) {
+          setState(() {
+            _secondsLeft = 0;
+            _errorMessage = null;
+          });
+        }
+      } else {
+        setState(() => _secondsLeft--);
+      }
+    });
+  }
+
+  Future<void> _executeForgotPin() async {
+    _countdown?.cancel();
+    setState(() => _confirmingForgotPin = false);
+    await ref.read(appLockProvider.notifier).forgotPin();
   }
 
   Future<void> _checkBiometricsOnStart() async {
@@ -32,11 +72,14 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   }
 
   void _onNumberPressed(String number) {
-    if (_enteredPin.length < 6) {
+    if (_secondsLeft > 0 || _isLoading) return; // keypad blocked during lockout
+    final pinLength = ref.read(appLockProvider).pinLength;
+    if (_enteredPin.length < pinLength) {
       setState(() {
         _enteredPin += number;
+        _errorMessage = null;
       });
-      if (_enteredPin.length == 4 || _enteredPin.length == 6) {
+      if (_enteredPin.length == pinLength) {
         _verifyPin();
       }
     }
@@ -64,9 +107,11 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
         _isLoading = false;
         final state = ref.read(appLockProvider);
         if (state.isLockedOut) {
-          _errorMessage = 'Too many failed attempts. Locked out for ${state.remainingLockoutTime?.inSeconds ?? 30}s';
+          _errorMessage = null; // the countdown text below replaces it
+          _startCountdown(state.remainingLockoutTime);
         } else {
-          _errorMessage = 'Incorrect PIN (${5 - state.failedAttempts} attempts remaining)';
+          final left = 5 - state.failedAttempts;
+          _errorMessage = 'Incorrect PIN ($left attempt${left == 1 ? '' : 's'} remaining)';
         }
       });
     } else {
@@ -106,7 +151,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
               const SizedBox(height: 32),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(4, (index) {
+                children: List.generate(lockState.pinLength, (index) {
                   final isFilled = index < _enteredPin.length;
                   return Container(
                     margin: const EdgeInsets.symmetric(horizontal: 8),
@@ -120,6 +165,14 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                 }),
               ),
               const SizedBox(height: 24),
+              if (_secondsLeft > 0) ...[
+                Text(
+                  'Too many failed attempts.\nTry again in $_secondsLeft s',
+                  style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+              ],
               if (_errorMessage != null) ...[
                 Text(
                   _errorMessage!,
@@ -179,7 +232,27 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                     }).toList(),
                   ),
                 ),
-              const SizedBox(height: 24),
+              if (_confirmingForgotPin)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('Reset PIN & sign out? '),
+                    TextButton(
+                      onPressed: () => setState(() => _confirmingForgotPin = false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: _executeForgotPin,
+                      child: const Text('Sign out'),
+                    ),
+                  ],
+                )
+              else
+                TextButton(
+                  onPressed: () => setState(() => _confirmingForgotPin = true),
+                  child: const Text('Forgot PIN?'),
+                ),
+              const SizedBox(height: 8),
             ],
           ),
         ),

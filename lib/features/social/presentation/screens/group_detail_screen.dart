@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/group_entity.dart';
+import '../../domain/entities/group_member_entity.dart';
 import '../providers/social_providers.dart';
 import '../widgets/invite_dialog.dart';
 import 'add_group_expense_screen.dart';
@@ -36,6 +37,11 @@ class GroupDetailScreen extends ConsumerWidget {
             appBar: AppBar(
               title: Text(group.name),
               actions: [
+                IconButton(
+                  icon: const Icon(Icons.person_add_alt_1),
+                  tooltip: 'Add Member',
+                  onPressed: () => _showAddMemberDialog(context, ref, group),
+                ),
                 IconButton(
                   icon: const Icon(Icons.share),
                   tooltip: 'Invite Members',
@@ -205,6 +211,59 @@ class GroupDetailScreen extends ConsumerWidget {
       },
       loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (e, st) => Scaffold(body: Center(child: Text('Error: $e'))),
+    );
+  }
+
+  void _showAddMemberDialog(BuildContext context, WidgetRef ref, GroupEntity group) {
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add Group Member'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Member Name'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: emailCtrl,
+              decoration: const InputDecoration(labelText: 'Email (optional)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () async {
+              final name = nameCtrl.text.trim();
+              if (name.isEmpty) return;
+              final email = emailCtrl.text.trim().isNotEmpty
+                  ? emailCtrl.text.trim()
+                  : '${name.toLowerCase().replaceAll(RegExp(r'\s+'), '.')}@member.local';
+              final newUid = 'member_${DateTime.now().millisecondsSinceEpoch}';
+              final newMember = GroupMemberEntity(
+                uid: newUid,
+                name: name,
+                email: email,
+                role: GroupRole.member,
+                joinedAt: DateTime.now(),
+              );
+              final updated = group.copyWith(
+                members: [...group.members, newMember],
+                memberUids: [...group.memberUids, newUid],
+              );
+              await ref.read(groupRepositoryProvider).updateGroup(updated);
+              ref.invalidate(selectedGroupProvider);
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -51,7 +51,8 @@ class SpendingPredictionService {
 
     final List<SpendingPredictionEntity> predictions = [];
 
-    for (final cat in categories) {
+    // Forecast spending only: skip income categories.
+    for (final cat in categories.where((c) => c.type != TransactionType.income)) {
       final spendMap = catMonthSpend[cat.id] ?? {k1: 0.0, k2: 0.0, k3: 0.0};
       final s1 = spendMap[k1] ?? 0.0;
       final s2 = spendMap[k2] ?? 0.0;
@@ -62,6 +63,7 @@ class SpendingPredictionService {
       final recAmount = categoryRecurring[cat.id] ?? 0.0;
 
       final predicted = math.max(0.0, wma + trendSlope + recAmount);
+      if (predicted <= 0) continue; // nothing to forecast for categories without history
       final mape = evaluateCategoryMape(s1, s2, s3);
 
       final margin = predicted * (0.1 + mape * 0.5);
@@ -82,6 +84,7 @@ class SpendingPredictionService {
       ));
     }
 
+    predictions.sort((a, b) => b.predictedAmount.compareTo(a.predictedAmount));
     return predictions;
   }
 

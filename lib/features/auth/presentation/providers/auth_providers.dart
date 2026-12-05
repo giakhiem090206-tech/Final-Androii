@@ -61,8 +61,10 @@ class AppLockState {
   final int failedAttempts;
   final bool isLockedOut;
   final Duration? remainingLockoutTime;
+  final int pinLength;
 
   const AppLockState({
+    this.pinLength = 4,
     this.isLocked = false,
     this.hasPinSet = false,
     this.isBiometricsEnabled = false,
@@ -78,8 +80,10 @@ class AppLockState {
     int? failedAttempts,
     bool? isLockedOut,
     Duration? remainingLockoutTime,
+    int? pinLength,
   }) {
     return AppLockState(
+      pinLength: pinLength ?? this.pinLength,
       isLocked: isLocked ?? this.isLocked,
       hasPinSet: hasPinSet ?? this.hasPinSet,
       isBiometricsEnabled: isBiometricsEnabled ?? this.isBiometricsEnabled,
@@ -106,8 +110,10 @@ class AppLockNotifier extends StateNotifier<AppLockState> {
     final failedAttempts = await _repository.getFailedPinAttempts();
     final lockedOut = await _repository.isLockedOut();
     final remainingTime = await _repository.getRemainingLockoutTime();
+    final pinLength = await _repository.getPinLength();
 
     state = state.copyWith(
+      pinLength: pinLength,
       hasPinSet: hasPin,
       isBiometricsEnabled: biometricsEnabled,
       failedAttempts: failedAttempts,
@@ -165,7 +171,28 @@ class AppLockNotifier extends StateNotifier<AppLockState> {
 
   Future<void> setPin(String pin) async {
     await _repository.setPin(pin);
-    await checkSecurityStatus();
+    // Keep the current (unlocked) session: the new PIN is asked for on the next lock, not right now.
+    state = state.copyWith(
+      hasPinSet: true,
+      pinLength: pin.length,
+      failedAttempts: 0,
+      isLockedOut: false,
+    );
+    resetInactivityTimer();
+  }
+
+  /// Re-reads the lockout status; called by the lock screen when its countdown reaches zero.
+  Future<void> refreshLockout() async {
+    final lockedOut = await _repository.isLockedOut();
+    final attempts = await _repository.getFailedPinAttempts();
+    state = state.copyWith(isLockedOut: lockedOut, failedAttempts: attempts);
+  }
+
+  /// "Forgot PIN": remove the PIN and sign out, so the user proves identity with their account again.
+  Future<void> forgotPin() async {
+    await _repository.clearPin();
+    await _repository.signOut();
+    state = state.copyWith(hasPinSet: false, isLocked: false, isLockedOut: false, failedAttempts: 0);
   }
 
   Future<bool> authenticateBiometrics() async {

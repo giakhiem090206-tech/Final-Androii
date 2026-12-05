@@ -6,10 +6,12 @@ class EvaluateBudgetThresholdsUseCase {
   Future<void> execute({
     required BudgetSummary summary,
     required SharedPreferences prefs,
+    String? categoryName,
   }) async {
     await BudgetNotificationService.checkAndNotifyThresholds(
       summary: summary,
       prefs: prefs,
+      categoryName: categoryName,
     );
   }
 }

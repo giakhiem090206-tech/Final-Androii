@@ -22,6 +22,7 @@ class AuthRepositoryImpl implements AuthRepository {
   static const String _keyBiometricsEnabled = 'biometrics_enabled';
   static const String _keyFailedPinAttempts = 'failed_pin_attempts';
   static const String _keyLockoutUntil = 'lockout_until';
+  static const String _keyPinLength = 'secure_pin_length';
   static const int _maxFailedAttempts = 5;
   static const Duration _lockoutDuration = Duration(seconds: 30);
 
@@ -178,7 +179,23 @@ class AuthRepositoryImpl implements AuthRepository {
     final hash = _hashPinUseCase(pin, salt);
     await _secureStorage.write(key: _keyPinSalt, value: salt);
     await _secureStorage.write(key: _keyPinHash, value: hash);
+    await _secureStorage.write(key: _keyPinLength, value: pin.length.toString());
     // Reset failed attempts on new PIN set
+    await _secureStorage.write(key: _keyFailedPinAttempts, value: '0');
+    await _secureStorage.delete(key: _keyLockoutUntil);
+  }
+
+  @override
+  Future<int> getPinLength() async {
+    final stored = int.tryParse(await _secureStorage.read(key: _keyPinLength) ?? '');
+    return stored == 6 ? 6 : 4;
+  }
+
+  @override
+  Future<void> clearPin() async {
+    await _secureStorage.delete(key: _keyPinHash);
+    await _secureStorage.delete(key: _keyPinSalt);
+    await _secureStorage.delete(key: _keyPinLength);
     await _secureStorage.write(key: _keyFailedPinAttempts, value: '0');
     await _secureStorage.delete(key: _keyLockoutUntil);
   }
@@ -283,9 +300,10 @@ class AuthRepositoryImpl implements AuthRepository {
 
     if (attempts >= _maxFailedAttempts) {
       final lockoutUntil = DateTime.now().add(_lockoutDuration);
+      // 5 wrong PINs: block further attempts for 30 s. We do NOT sign out here – the lock screen
+      // shows a live countdown and the correct PIN works again afterwards. Users who really forgot
+      // the PIN use "Forgot PIN", which clears it and asks them to sign in again.
       await _secureStorage.write(key: _keyLockoutUntil, value: lockoutUntil.toIso8601String());
-      // If 5 wrong PINs, force sign out / re-login
-      await signOut();
     }
   }
 

@@ -14,6 +14,7 @@ import 'features/budget/domain/services/budget_calculation_service.dart';
 import 'features/budget/domain/usecases/evaluate_budget_thresholds_use_case.dart';
 import 'features/budget/presentation/providers/budget_providers.dart';
 import 'features/data_management/data/firestore_persistence_config.dart';
+import 'features/transaction/presentation/providers/transaction_providers.dart';
 import 'firebase_options.dart';
 import 'l10n/app_localizations.dart';
 
@@ -57,8 +58,10 @@ class FinalApp extends ConsumerWidget {
       if (summaries == null) return;
       final prefs = ref.read(sharedPreferencesProvider);
       final useCase = EvaluateBudgetThresholdsUseCase();
+      final categories = ref.read(categoriesStreamProvider).valueOrNull ?? const [];
       for (final summary in summaries) {
-        useCase.execute(summary: summary, prefs: prefs);
+        final name = categories.where((c) => c.id == summary.budget.categoryId).map((c) => c.name).firstOrNull;
+        useCase.execute(summary: summary, prefs: prefs, categoryName: name);
       }
     });
 

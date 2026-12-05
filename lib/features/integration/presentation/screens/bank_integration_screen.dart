@@ -105,42 +105,63 @@ class _BankIntegrationScreenState extends ConsumerState<BankIntegrationScreen> {
         children: [
           Text('Connected Accounts', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
-          ..._connectors.map((connector) => Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: connector.isConnected ? Colors.green.shade100 : Colors.grey.shade200,
-                    child: Icon(
-                      connector.isConnected ? Icons.account_balance : Icons.link_off,
-                      color: connector.isConnected ? Colors.green : Colors.grey,
+          ..._connectors.map((connector) {
+            final badge = _providerStyle(connector.bankCode);
+            return Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ListTile(
+                leading: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: badge.$2.withValues(alpha: connector.isConnected ? 0.16 : 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: badge.$2.withValues(alpha: connector.isConnected ? 0.4 : 0.15),
                     ),
                   ),
-                  title: Text(connector.bankName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(connector.isConnected ? 'Connected via Secure OAuth' : 'Disconnected'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (connector.isConnected)
-                        IconButton(
-                          icon: const Icon(Icons.sync),
-                          tooltip: 'Sync Transactions',
-                          onPressed: _isSyncing ? null : () => _syncBank(connector),
+                      Icon(badge.$1, color: connector.isConnected ? badge.$2 : Colors.grey, size: 20),
+                      Text(
+                        badge.$3,
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: connector.isConnected ? badge.$2 : Colors.grey,
                         ),
-                      Switch(
-                        value: connector.isConnected,
-                        onChanged: (val) async {
-                          if (val) {
-                            await connector.connect('acc_main', 'mock_token');
-                          } else {
-                            await connector.disconnect('acc_main');
-                          }
-                          setState(() {});
-                        },
                       ),
                     ],
                   ),
                 ),
-              )),
+                title: Text(connector.bankName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(connector.isConnected ? 'Connected via Secure OAuth' : 'Disconnected'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (connector.isConnected)
+                      IconButton(
+                        icon: const Icon(Icons.sync),
+                        tooltip: 'Sync Transactions',
+                        onPressed: _isSyncing ? null : () => _syncBank(connector),
+                      ),
+                    Switch(
+                      value: connector.isConnected,
+                      onChanged: (val) async {
+                        if (val) {
+                          await connector.connect('acc_main', 'mock_token');
+                        } else {
+                          await connector.disconnect('acc_main');
+                        }
+                        setState(() {});
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
           if (_statusMessage.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(_statusMessage, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500)),
@@ -175,13 +196,19 @@ class _BankIntegrationScreenState extends ConsumerState<BankIntegrationScreen> {
           ),
           const SizedBox(height: 24),
           Card(
-            color: Colors.blue.shade50,
+            color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Regulatory & Security Notice', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Row(
+                    children: [
+                      Icon(Icons.verified_user_outlined, size: 20),
+                      SizedBox(width: 8),
+                      Text('Regulatory & Security Notice', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   const Text('All bank connectors use mock sandbox credentials adhering to State Bank of Vietnam open-banking security standards. No banking passwords are stored locally.'),
                   const SizedBox(height: 12),
@@ -196,5 +223,20 @@ class _BankIntegrationScreenState extends ConsumerState<BankIntegrationScreen> {
         ],
       ),
     );
+  }
+
+  (IconData, Color, String) _providerStyle(String code) {
+    switch (code.toLowerCase()) {
+      case 'vcb':
+        return (Icons.account_balance_rounded, const Color(0xFF007A33), 'VCB');
+      case 'momo':
+        return (Icons.account_balance_wallet_rounded, const Color(0xFFD82D8B), 'MoMo');
+      case 'zalopay':
+        return (Icons.qr_code_2_rounded, const Color(0xFF0068FF), 'Zalo');
+      case 'paypal':
+        return (Icons.payment_rounded, const Color(0xFF003087), 'PayPal');
+      default:
+        return (Icons.account_balance_rounded, Colors.blueGrey, code.toUpperCase());
+    }
   }
 }

@@ -25,7 +25,10 @@ class AnomalyDetectionService {
     final List<AnomalyAlertEntity> alerts = [];
     final categoryMap = {for (var c in categories) c.id: c.name};
 
-    final expenses = transactions.where((t) => t.type == TransactionType.expense && !t.isHidden).toList();
+    // Loan repayments are planned cash-flow, not unusual spending.
+    final expenses = transactions
+        .where((t) => t.type == TransactionType.expense && !t.isHidden && !_excludedCategories.contains(t.categoryId))
+        .toList();
     if (expenses.isEmpty) return alerts;
 
     final Map<String, List<TransactionEntity>> categoryTxs = {};
@@ -52,8 +55,9 @@ class AnomalyDetectionService {
 
       for (final tx in txList) {
         final amountMajor = tx.amountMinor / 100.0;
-        if (amountMajor > threshold && effectiveMad > 0) {
-          final ratio = median > 0 ? (amountMajor / median) : (amountMajor / (threshold > 0 ? threshold : 1.0));
+        final ratio = median > 0 ? (amountMajor / median) : (amountMajor / (threshold > 0 ? threshold : 1.0));
+        // Robust outlier AND materially larger than usual (avoids flagging e.g. 100k vs a 57k median).
+        if (amountMajor > threshold && effectiveMad > 0 && ratio >= minRatio) {
           final roundedRatio = double.parse(ratio.toStringAsFixed(1));
           alerts.add(AnomalyAlertEntity(
             id: 'robust_${tx.id}',
@@ -65,7 +69,9 @@ class AnomalyDetectionService {
             currency: tx.currency,
             date: tx.date,
             type: AnomalyType.robustZScore,
-            explanation: '${roundedRatio}x your usual $catName expense (${amountMajor.toStringAsFixed(0)} vs median ${median.toStringAsFixed(0)})',
+            explanation: '${roundedRatio}x your usual $catName expense '
+                '(${CurrencyFormatter.format(amountMajor.round(), currencyCode: tx.currency)} vs typical '
+                '${CurrencyFormatter.format(median.round(), currencyCode: tx.currency)})',
             severityRatio: roundedRatio,
           ));
         }
@@ -87,8 +93,10 @@ class AnomalyDetectionService {
       }
     }
 
+    final alreadyFlagged = alerts.map((a) => a.transactionId).toSet();
     for (final tx in recentTxs) {
       final identifier = (tx.payee ?? tx.title).trim().toLowerCase();
+      if (alreadyFlagged.contains(tx.id)) continue; // one alert per transaction
       if (identifier.isNotEmpty && !pastPayees.contains(identifier) && (tx.amountMinor / 100.0) > 500000) {
         final catName = categoryMap[tx.categoryId] ?? 'Expense';
         final amountMajor = tx.amountMinor / 100.0;
@@ -108,38 +116,64 @@ class AnomalyDetectionService {
       }
     }
 
+    // Velocity: a day whose total is > 3x the average spending day. The average uses the whole
+    // history, but only the last [velocityWindowDays] are reported (old spikes are no longer
+    // actionable), and money already explained by a per-transaction alert above is not counted
+    // again, so one big purchase does not produce two alerts.
+    final flaggedIds = alerts.map((a) => a.transactionId).toSet();
     final Map<String, double> dailySpend = {};
+    final Map<String, double> dailyUnflagged = {};
     for (final tx in expenses) {
-      final dayKey = '${tx.date.year}-${tx.date.month.toString().padLeft(2, '0')}-${tx.date.day.toString().padLeft(2, '0')}';
-      dailySpend[dayKey] = (dailySpend[dayKey] ?? 0.0) + (tx.amountMinor / 100.0);
+      final dayKey = _dayKey(tx.date);
+      final amount = tx.amountMinor / 100.0;
+      dailySpend[dayKey] = (dailySpend[dayKey] ?? 0.0) + amount;
+      if (!flaggedIds.contains(tx.id)) {
+        dailyUnflagged[dayKey] = (dailyUnflagged[dayKey] ?? 0.0) + amount;
+      }
     }
 
     if (dailySpend.isNotEmpty) {
       final spends = dailySpend.values.toList();
       final avgDaily = spends.reduce((a, b) => a + b) / spends.length;
+      final windowStart = _dayKey(now.subtract(const Duration(days: velocityWindowDays)));
 
-      for (final entry in dailySpend.entries) {
-        if (entry.value > (avgDaily * 3.0) && avgDaily > 0) {
+      for (final entry in dailyUnflagged.entries) {
+        if (entry.key.compareTo(windowStart) < 0) continue;
+        if (avgDaily > 0 && entry.value > avgDaily * 3.0) {
           final ratio = double.parse((entry.value / avgDaily).toStringAsFixed(1));
+          final date = DateTime.parse(entry.key);
+          final label = '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}';
           alerts.add(AnomalyAlertEntity(
             id: 'velocity_${entry.key}',
             transactionId: 'day_${entry.key}',
             categoryId: 'all',
             categoryName: 'General',
-            title: 'Spending Velocity Spike on ${entry.key}',
+            title: 'Unusually high spending on $label',
             amount: entry.value,
             currency: 'VND',
-            date: DateTime.parse(entry.key),
+            date: date,
             type: AnomalyType.velocitySpike,
-            explanation: '${ratio}x your average daily spending rate (${entry.value.toStringAsFixed(0)} vs daily avg ${avgDaily.toStringAsFixed(0)})',
+            explanation: '${ratio}x your average spending day '
+                '(${CurrencyFormatter.format(entry.value.round())} vs ${CurrencyFormatter.format(avgDaily.round())})',
             severityRatio: ratio,
           ));
         }
       }
     }
 
+    alerts.sort((a, b) => b.severityRatio.compareTo(a.severityRatio));
     return alerts;
   }
+
+  /// Minimum multiple of the category median for a robust-outlier alert.
+  static const double minRatio = 2.0;
+  static const Set<String> _excludedCategories = {'debt_repayment'};
+
+  /// Only daily spikes from this many recent days are reported.
+  static const int velocityWindowDays = 30;
+
+  static String _dayKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   double _calculateMedian(List<double> sortedList) {
     if (sortedList.isEmpty) return 0.0;

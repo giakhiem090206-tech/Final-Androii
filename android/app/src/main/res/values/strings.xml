@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_add_short">Add Expense</string>
+    <string name="shortcut_add_long">Quickly record income or expense</string>
+    <string name="shortcut_voice_short">Voice Input</string>
+    <string name="shortcut_voice_long">Record expense by voice</string>
+    <string name="shortcut_scan_short">Scan Receipt</string>
+    <string name="shortcut_scan_long">Scan paper receipt with OCR</string>
+</resources>

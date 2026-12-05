@@ -25,7 +25,7 @@ class SyncStatusState {
   factory SyncStatusState.pending(int count) => SyncStatusState(
         type: SyncStatusType.pending,
         pendingCount: count,
-        message: 'Pending $count changes',
+        message: count == 1 ? 'Pending 1 change' : 'Pending $count changes',
       );
 
   factory SyncStatusState.offline() => const SyncStatusState(

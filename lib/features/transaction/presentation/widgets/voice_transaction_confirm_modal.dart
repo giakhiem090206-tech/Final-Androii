@@ -139,6 +139,12 @@ class _VoiceTransactionConfirmModalState extends ConsumerState<VoiceTransactionC
         ElevatedButton(
           onPressed: () async {
             final amountVal = double.tryParse(_amountController.text.trim()) ?? 0.0;
+            if (amountVal <= 0) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Amount must be greater than 0')),
+              );
+              return;
+            }
             final amountMinor = (amountVal * 100).round();
             final user = ref.read(currentUserProvider);
             final addTransaction = ref.read(addTransactionUseCaseProvider);

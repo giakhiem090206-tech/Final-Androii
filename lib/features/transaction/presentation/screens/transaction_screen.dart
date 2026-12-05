@@ -7,6 +7,7 @@ import '../../domain/entities/transaction_type.dart';
 import '../providers/transaction_providers.dart';
 import '../widgets/quick_add_bottom_sheet.dart';
 import '../../../../features/auth/presentation/providers/auth_providers.dart';
+import '../../../../core/utils/category_visuals.dart';
 import '../../../../core/widgets/amount_text.dart';
 import '../../../../core/widgets/empty_state.dart';
 import 'category_management_screen.dart';
@@ -147,7 +148,7 @@ class TransactionScreen extends ConsumerWidget {
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
+                            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -164,6 +165,9 @@ class TransactionScreen extends ConsumerWidget {
                               (c) => c.id == tx.categoryId,
                               orElse: () => CategoryEntity(id: '', name: 'General', icon: 'category', color: '#607D8B', type: tx.type),
                             );
+
+                            final catColor = CategoryVisuals.colorFor(category.color, categoryId: tx.categoryId);
+                            final catIcon = CategoryVisuals.iconFor(category.icon, categoryId: tx.categoryId);
 
                             return Dismissible(
                               key: Key(tx.id),
@@ -206,14 +210,24 @@ class TransactionScreen extends ConsumerWidget {
                                 }
                               },
                               child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: Colors.primaries[tx.categoryId.hashCode % Colors.primaries.length].shade100,
-                                  child: const Icon(Icons.receipt),
+                                leading: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: catColor.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(catIcon, color: catColor, size: 22),
                                 ),
-                                title: Text(tx.title),
-                                subtitle: Text('${category.name} • ${tx.note ?? ''}'),
+                                title: Text(tx.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                subtitle: Text(
+                                  tx.note != null && tx.note!.isNotEmpty ? '${category.name} • ${tx.note}' : category.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                                 trailing: AmountText(
                                   amount: tx.amountMinor / 100.0,
+                                  currencyCode: tx.currency,
                                   isIncome: tx.type == TransactionType.income,
                                 ),
                               ),

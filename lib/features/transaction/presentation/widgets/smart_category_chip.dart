@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/transaction_type.dart';
 import '../providers/transaction_providers.dart';
+import '../../../../core/utils/category_visuals.dart';
 
 class SmartCategoryChip extends ConsumerWidget {
   final String query;
@@ -49,6 +50,9 @@ class SmartCategoryChip extends ConsumerWidget {
             ? selectedCategory!
             : suggestedCategory;
 
+        final activeColor = CategoryVisuals.colorFor(active.color, categoryId: active.id);
+        final activeIcon = CategoryVisuals.iconFor(active.icon, categoryId: active.id);
+
         return InkWell(
           onTap: () {
             // Show category picker bottom sheet or dialog
@@ -56,11 +60,11 @@ class SmartCategoryChip extends ConsumerWidget {
           },
           borderRadius: BorderRadius.circular(20),
           child: Chip(
-            avatar: const Icon(Icons.auto_awesome, size: 16, color: Colors.amber),
+            avatar: Icon(activeIcon, size: 16, color: activeColor),
             label: Text(active.name),
-            backgroundColor: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.5),
+            backgroundColor: activeColor.withValues(alpha: 0.14),
             labelStyle: TextStyle(
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
+              color: Theme.of(context).colorScheme.onSurface,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -100,25 +104,31 @@ class SmartCategoryChip extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final cat = categories.where((c) => !c.isArchived).toList()[index];
                     final isSelected = cat.id == current.id;
+                    final catColor = CategoryVisuals.colorFor(cat.color, categoryId: cat.id);
+                    final catIcon = CategoryVisuals.iconFor(cat.icon, categoryId: cat.id);
                     return InkWell(
+                      borderRadius: BorderRadius.circular(12),
                       onTap: () {
                         onSelected(cat);
                         Navigator.pop(context);
                       },
                       child: Container(
+                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: isSelected ? Theme.of(context).colorScheme.primary.withOpacity(0.2) : Colors.transparent,
+                          color: isSelected
+                              ? catColor.withValues(alpha: 0.16)
+                              : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey.shade300,
+                            color: isSelected ? catColor : Colors.grey.withValues(alpha: 0.3),
                           ),
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.category, color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey),
+                            Icon(catIcon, color: catColor, size: 22),
                             const SizedBox(height: 4),
-                            Text(cat.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                            Text(cat.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
                           ],
                         ),
                       ),

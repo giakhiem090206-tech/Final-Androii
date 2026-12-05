@@ -138,42 +138,75 @@ class _InvestmentPortfolioScreenState extends ConsumerState<InvestmentPortfolioS
               if (investments.isEmpty)
                 const Center(child: Padding(padding: EdgeInsets.all(32), child: Text('No investments recorded yet.')))
               else
-                ...investments.map((inv) => Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                          child: Text(inv.symbol.substring(0, inv.symbol.length > 3 ? 3 : inv.symbol.length)),
+                ...investments.map((inv) {
+                  final style = _assetStyle(inv.type);
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: ListTile(
+                      leading: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: style.$2.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: style.$2.withValues(alpha: 0.3)),
                         ),
-                        title: Text(inv.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text('${inv.type.displayName} • Qty: ${inv.totalQuantity}'),
-                        trailing: Column(
+                        child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
+                            Icon(style.$1, color: style.$2, size: 19),
                             Text(
-                              CurrencyFormatter.format(inv.marketValue.toInt(), currencyCode: 'VND'),
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${inv.profitLoss >= 0 ? "+" : ""}${inv.profitLossPercentage.toStringAsFixed(1)}%',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: inv.profitLoss >= 0 ? Colors.green : Colors.red,
-                              ),
+                              inv.symbol.substring(0, inv.symbol.length > 4 ? 4 : inv.symbol.length),
+                              style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: style.$2),
                             ),
                           ],
                         ),
-                        onTap: () {},
                       ),
-                    )),
+                      title: Text(inv.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text('${inv.type.displayName} • Qty: ${inv.totalQuantity}'),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            CurrencyFormatter.format(inv.marketValue.toInt(), currencyCode: 'VND'),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${inv.profitLoss >= 0 ? "+" : ""}${inv.profitLossPercentage.toStringAsFixed(1)}%',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: inv.profitLoss >= 0 ? Colors.green : Colors.red,
+                            ),
+                          ),
+                        ],
+                      ),
+                      onTap: () {},
+                    ),
+                  );
+                }),
             ],
           );
         },
       ),
     );
+  }
+
+  (IconData, Color) _assetStyle(AssetType type) {
+    switch (type) {
+      case AssetType.stock:
+        return (Icons.candlestick_chart_rounded, Colors.blue);
+      case AssetType.crypto:
+        return (Icons.currency_bitcoin_rounded, Colors.orange);
+      case AssetType.gold:
+        return (Icons.workspace_premium_rounded, Colors.amber.shade700);
+      case AssetType.realEstate:
+        return (Icons.home_work_rounded, Colors.teal);
+      case AssetType.savingsDeposit:
+        return (Icons.savings_rounded, Colors.purple);
+    }
   }
 
   List<PieChartSectionData> _buildPieSections(List<InvestmentEntity> investments, double total) {

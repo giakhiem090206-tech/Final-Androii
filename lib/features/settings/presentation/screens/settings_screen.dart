@@ -9,6 +9,14 @@ import '../../../../core/currency/presentation/widgets/rates_updated_badge.dart'
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../budget/presentation/providers/budget_providers.dart';
+import '../../../data_management/domain/services/demo_data_seeder.dart';
+import '../../../data_management/presentation/screens/backup_restore_screen.dart';
+import '../../../debt/presentation/providers/debt_providers.dart';
+import '../../../integration/presentation/providers/investment_providers.dart';
+import '../../../recurring/presentation/providers/recurring_providers.dart';
+import '../../../social/presentation/providers/social_providers.dart';
+import '../../../transaction/presentation/providers/transaction_providers.dart';
 import '../providers/settings_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -42,6 +50,7 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           section(l10n.appearanceLanguage),
           ListTile(
+            leading: const Icon(Icons.brightness_6_outlined, color: Colors.amber),
             title: Text(l10n.themeMode),
             trailing: DropdownButton<String>(
               value: settings.themeMode,
@@ -60,6 +69,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           ListTile(
+            leading: const Icon(Icons.palette_outlined, color: Colors.pink),
             title: Text(l10n.accentColor),
             trailing: DropdownButton<AppSeedColor>(
               value: AppSeedColor.values.firstWhere(
@@ -82,6 +92,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           ListTile(
+            leading: const Icon(Icons.translate_rounded, color: Colors.indigo),
             title: Text(l10n.language),
             subtitle: Text(settings.language == 'vi' ? 'Tiếng Việt' : 'English'),
             trailing: DropdownButton<String>(
@@ -102,6 +113,7 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(),
           section(l10n.financialPreferences),
           ListTile(
+            leading: const Icon(Icons.currency_exchange_rounded, color: Colors.green),
             title: Text(l10n.baseCurrency),
             subtitle: Text(settings.baseCurrency),
             trailing: DropdownButton<String>(
@@ -120,6 +132,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           ListTile(
+            leading: const Icon(Icons.visibility_outlined, color: Colors.teal),
             title: Text(l10n.displayCurrency),
             subtitle: Text(displayCurrency),
             trailing: DropdownButton<String>(
@@ -145,6 +158,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           ListTile(
+            leading: const Icon(Icons.calendar_view_week_outlined, color: Colors.blue),
             title: Text(l10n.firstDayOfWeek),
             trailing: DropdownButton<String>(
               value: settings.firstDayOfWeek,
@@ -162,6 +176,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           ListTile(
+            leading: const Icon(Icons.account_balance_wallet_outlined, color: Colors.brown),
             title: Text(l10n.defaultWallet),
             trailing: DropdownButton<String>(
               value: settings.defaultWalletId,
@@ -180,6 +195,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           ListTile(
+            leading: const Icon(Icons.pin_outlined, color: Colors.deepPurple),
             title: Text(l10n.numberFormat),
             trailing: DropdownButton<String>(
               value: settings.numberFormat,
@@ -199,6 +215,7 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(),
           section(l10n.remindersNotifications),
           SwitchListTile(
+            secondary: const Icon(Icons.notifications_active_outlined, color: Colors.orange),
             title: Text(l10n.dailyReminders),
             subtitle: Text(l10n.dailyRemindersDesc),
             value: settings.remindersEnabled,
@@ -209,6 +226,7 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.schedule_rounded, color: Colors.blueGrey),
             title: Text(l10n.reminderTime),
             subtitle: Text(settings.reminderTime),
             trailing: const Icon(Icons.access_time),
@@ -231,6 +249,7 @@ class SettingsScreen extends ConsumerWidget {
           const Divider(),
           section(l10n.securityPrivacy),
           SwitchListTile(
+            secondary: const Icon(Icons.visibility_off_outlined, color: Colors.deepOrange),
             title: Text(l10n.privateMode),
             subtitle: Text(l10n.privateModeDesc),
             value: settings.privateMode,
@@ -241,6 +260,7 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           SwitchListTile(
+            secondary: const Icon(Icons.fingerprint_rounded, color: Colors.green),
             title: Text(l10n.biometricAuth),
             subtitle: Text(l10n.biometricAuthDesc),
             value: lockState.isBiometricsEnabled,
@@ -252,6 +272,7 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.lock_outline_rounded, color: Colors.teal),
             title: Text(l10n.changePin),
             subtitle: Text(lockState.hasPinSet ? l10n.pinConfigured : l10n.noPinSet),
             trailing: const Icon(Icons.chevron_right),
@@ -265,6 +286,23 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: Text(l10n.manageRecurringBillsDesc),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/recurring'),
+          ),
+          const Divider(),
+          section('Data'),
+          ListTile(
+            leading: const Icon(Icons.cloud_upload_outlined, color: Colors.blueGrey),
+            title: const Text('Backup & restore'),
+            subtitle: const Text('AES-256 encrypted backup file'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const BackupRestoreScreen()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.dataset_outlined, color: Colors.purple),
+            title: const Text('Load demo data'),
+            subtitle: const Text('3 months of sample transactions, budgets, loans and bills'),
+            onTap: () => _loadDemoData(context, ref),
           ),
           const Divider(),
           ListTile(
@@ -288,31 +326,70 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _loadDemoData(BuildContext context, WidgetRef ref) async {
+    final user = ref.read(currentUserProvider);
+    final uid = user?.uid;
+    if (uid == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(content: Text('Loading demo data...')));
+    try {
+      // Clear any leftover demo transactions above index 80 before re-seeding
+      final existing = await ref.read(transactionRepositoryProvider).getTransactions(userId: uid);
+      final count = await DemoDataSeeder(
+        transactions: ref.read(transactionRepositoryProvider),
+        categories: ref.read(categoryRepositoryProvider),
+        budgets: ref.read(budgetRepositoryProvider),
+        debts: ref.read(debtRepositoryProvider),
+        recurring: ref.read(recurringRepositoryProvider),
+        groups: ref.read(groupRepositoryProvider),
+        investments: ref.read(investmentRepositoryProvider),
+      ).seed(userId: uid, userName: user?.displayName);
+      for (final tx in existing) {
+        if (tx.id.startsWith('demo_')) {
+          final idx = int.tryParse(tx.id.substring(5));
+          if (idx != null && idx >= count) {
+            await ref.read(transactionRepositoryProvider).deleteTransaction(tx.id, userId: uid);
+          }
+        }
+      }
+      await ref.read(investmentsProvider.notifier).loadInvestments();
+      messenger.showSnackBar(SnackBar(content: Text('Demo data loaded: $count transactions, budgets, loans, group & investments.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not load demo data: $e')));
+    }
+  }
+
   void _showPinDialog(BuildContext context, WidgetRef ref) {
     final pinController = TextEditingController();
+    String? error;
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Set Security PIN'),
-        content: TextField(
-          controller: pinController,
-          keyboardType: TextInputType.number,
-          obscureText: true,
-          maxLength: 6,
-          decoration: const InputDecoration(
-            labelText: 'Enter 4 or 6-digit PIN',
-            border: OutlineInputBorder(),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Set Security PIN'),
+          content: TextField(
+            controller: pinController,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            maxLength: 6,
+            decoration: InputDecoration(
+              labelText: 'Enter 4 or 6-digit PIN',
+              border: const OutlineInputBorder(),
+              errorText: error,
+            ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final pin = pinController.text.trim();
-              if (pin.length >= 4) {
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final pin = pinController.text.trim();
+                if (!RegExp(r'^(\d{4}|\d{6})$').hasMatch(pin)) {
+                  setDialogState(() => error = 'PIN must be exactly 4 or 6 digits');
+                  return;
+                }
                 await ref.read(appLockProvider.notifier).setPin(pin);
                 if (context.mounted) {
                   Navigator.pop(context);
@@ -320,11 +397,11 @@ class SettingsScreen extends ConsumerWidget {
                     const SnackBar(content: Text('PIN updated successfully')),
                   );
                 }
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
       ),
     );
   }
